@@ -1,11 +1,11 @@
 from io import BytesIO
 
 import streamlit as st
-from openai import APIError, AuthenticationError, OpenAI, RateLimitError
+from openai import APIError, OpenAI, RateLimitError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-MODEL = "gpt-4.1-mini"
+MODEL = "gemini-3.5-flash-lite"
 
 PROMPT = """
 Сен ARCHI STUDY оқу көмекшісісің.
@@ -21,13 +21,11 @@ st.title("ARCHI STUDY")
 st.write("PDF дәрісін жүктеп, оның мазмұны бойынша сұрақ қойыңыз.")
 
 uploaded_file = st.file_uploader("PDF дәрісін жүктеңіз", type=["pdf"])
-
 if uploaded_file is None:
     st.stop()
 
 try:
     pdf = PdfReader(BytesIO(uploaded_file.getvalue()))
-
     if pdf.is_encrypted:
         st.warning("Құпиясөзбен қорғалмаған PDF жүктеңіз.")
         st.stop()
@@ -64,27 +62,35 @@ if not question.strip():
     st.stop()
 
 try:
-    api_key = st.secrets["OPENAI_API_KEY"]
+    api_key = st.secrets["GEMINI_API_KEY"]
 except (FileNotFoundError, KeyError):
-    st.error("OPENAI_API_KEY бапталмаған.")
+    st.error("Streamlit Secrets ішінде GEMINI_API_KEY көрсетілмеген.")
     st.stop()
 
 try:
     with st.spinner("Жауап дайындалып жатыр…"):
-        client = OpenAI(api_key=api_key, timeout=45)
-        result = client.responses.create(
-            model=MODEL,
-            instructions=PROMPT,
-            input=f"Сұрақ:\n{question}\n\nPDF мәтіні:\n{lecture_text}",
-            max_output_tokens=400,
-            store=False,
+        client = OpenAI(
+            api_key=api_key,
+            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            timeout=45,
+            max_retries=0,
         )
-except AuthenticationError:
-    st.error("API кілтін тексеріңіз.")
+        result = client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Сұрақ:\n{question}\n\nPDF мәтіні:\n{lecture_text}",
+                },
+            ],
+        )
 except RateLimitError:
-    st.error("API лимитін немесе API шотындағы қаражатты тексеріңіз.")
-except APIError:
-    st.error("ЖИ сервисі жауап бермеді. Кейінірек қайталап көріңіз.")
+    st.error("Gemini API лимитіне жеттіңіз. AI Studio ішіндегі квотаны тексеріңіз.")
+except APIError as error:
+    status = getattr(error, "status_code", None)
+    st.error(f"Gemini API қатесі: {status or 'байланыс қатесі'}.")
 else:
+    answer = result.choices[0].message.content if result.choices else None
     st.subheader("Жауап")
-    st.markdown(result.output_text.strip() or "Жауап алынбады. Қайталап көріңіз.")
+    st.markdown((answer or "").strip() or "Жауап алынбады. Қайталап көріңіз.")
