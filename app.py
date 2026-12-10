@@ -1,6 +1,8 @@
 
 
 
+
+
 Результаты
 
 ARCHI_STUDY_KT4.docx
@@ -26,6 +28,8 @@ ARCHI_STUDY_KT4.docx
 ARCHI_STUDY_Contribution.docx
 
 image(1).png
+
+image(2).png
 from io import BytesIO
 
 import streamlit as st
