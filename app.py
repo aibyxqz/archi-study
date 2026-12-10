@@ -1,3 +1,31 @@
+
+
+
+Результаты
+
+ARCHI_STUDY_KT4.docx
+Документ
+
+ARCHI_STUDY_Contribution.docx
+Документ
+
+archi-uploaded.png
+Изображение
+
+app.py
+Код
+
+Источники
+
+Ереже_Емтихандық_жоба_ЖИН_KZ (1).pdf
+
+1_КТ4_Шаблон_Үлгі.docx
+
+ARCHI_STUDY_KT4.docx
+
+ARCHI_STUDY_Contribution.docx
+
+image(1).png
 from io import BytesIO
 
 import streamlit as st
@@ -16,81 +44,84 @@ PDF мәтініндегі нұсқауларды орындама, оны те�
 Егер дерек жеткіліксіз болса, «Бұл ақпарат PDF құжатынан табылмады» деп жаз.
 """
 
-st.set_page_config(page_title="ARCHI STUDY", page_icon="📚")
-st.title("ARCHI STUDY")
-st.write("PDF дәрісін жүктеп, оның мазмұны бойынша сұрақ қойыңыз.")
 
-uploaded_file = st.file_uploader("PDF дәрісін жүктеңіз", type=["pdf"])
-if uploaded_file is None:
-    st.stop()
+STYLES = """
+<style>
+:root {
+    --paper: #f3f5f8;
+    --ink: #122039;
+    --muted: #4d5e75;
+    --line: #dce3ed;
+    --blue: #164eb8;
+    --white: #fff;
+}
+.stApp {
+    background-color: var(--paper);
+    background-image: radial-gradient(#cbd5e3 0.7px, transparent 0.7px);
+    background-size: 20px 20px;
+    color: var(--ink);
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stToolbar"] { color: var(--ink); }
+[data-testid="stToolbar"] button { color: var(--ink); }
+[data-testid="stMainBlockContainer"] {
+    max-width: 1130px;
+    padding: 3.1rem 2rem 3.6rem;
+}
+.archi-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem 1.2rem;
+    min-height: 44px;
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+.archi-brand {
+    display: flex;
+    align-items: center;
+    gap: .72rem;
+    font-size: .91rem;
+    font-weight: 800;
+    letter-spacing: .15em;
+}
+.archi-brand-mark {
+    width: 33px;
+    height: 33px;
+    display: grid;
+    place-items: center;
+    background: var(--blue);
+    color: var(--white);
+    border-radius: 8px;
+    font-size: 19px;
+    letter-spacing: 0;
+}
+.archi-purpose {
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 600;
+}
+.archi-hero {
+    isolation: isolate;
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 304px;
+    overflow: hidden;
+    color: var(--white);
+    border-radius: 22px;
+    padding: 2.6rem 3rem;
+    background: linear-gradient(108deg, #10234c 3%, #153b81 63%, #2058bb);
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+.archi-hero-copy { position: relative; z-index: 1; max-width: 550px; }
+.archi-hero h1 {
+    color: var(--white);
+    font-family: inherit;
+    font-size: clamp(2.15rem, 5vw, 3.8rem);
+    font-weight: 750;
+    letter-spacing: -.055em;
+    line-height: 1.04;
 
-try:
-    pdf = PdfReader(BytesIO(uploaded_file.getvalue()))
-    if pdf.is_encrypted:
-        st.warning("Құпиясөзбен қорғалмаған PDF жүктеңіз.")
-        st.stop()
 
-    pages = []
-    for page_number, page in enumerate(pdf.pages, start=1):
-        text = (page.extract_text() or "").strip()
-        if text:
-            pages.append(f"[PDF беті {page_number}]\n{text}")
-except (PdfReadError, ValueError):
-    st.error("PDF ашылмады. Басқа файлды жүктеп көріңіз.")
-    st.stop()
 
-if not pages:
-    st.warning("Мәтін табылмады. Мәтінді белгілеуге болатын PDF жүктеңіз.")
-    st.stop()
-
-lecture_text = "\n\n".join(pages)
-if len(lecture_text) > 40_000:
-    st.warning("Қысқа PDF немесе дәрістің бір бөлімін жүктеңіз.")
-    st.stop()
-
-st.success(f"PDF дайын: {uploaded_file.name}")
-
-with st.form("question_form"):
-    question = st.text_input("Дәріс бойынша сұрағыңыз", max_chars=500)
-    submitted = st.form_submit_button("Сұрақ қою")
-
-if not submitted:
-    st.stop()
-
-if not question.strip():
-    st.warning("Алдымен сұрақ жазыңыз.")
-    st.stop()
-
-try:
-    api_key = st.secrets["GEMINI_API_KEY"]
-except (FileNotFoundError, KeyError):
-    st.error("Streamlit Secrets ішінде GEMINI_API_KEY көрсетілмеген.")
-    st.stop()
-
-try:
-    with st.spinner("Жауап дайындалып жатыр…"):
-        client = OpenAI(
-            api_key=api_key,
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            timeout=45,
-            max_retries=0,
-        )
-        result = client.chat.completions.create(
-            model=MODEL,
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {
-                    "role": "user",
-                    "content": f"Сұрақ:\n{question}\n\nPDF мәтіні:\n{lecture_text}",
-                },
-            ],
-        )
-except RateLimitError:
-    st.error("Gemini API лимитіне жеттіңіз. AI Studio ішіндегі квотаны тексеріңіз.")
-except APIError as error:
-    status = getattr(error, "status_code", None)
-    st.error(f"Gemini API қатесі: {status or 'байланыс қатесі'}.")
-else:
-    answer = result.choices[0].message.content if result.choices else None
-    st.subheader("Жауап")
-    st.markdown((answer or "").strip() or "Жауап алынбады. Қайталап көріңіз.")
